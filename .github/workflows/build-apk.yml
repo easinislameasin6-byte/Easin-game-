@@ -61,7 +61,13 @@ jobs:
           fi
 
       - name: Build Debug APK
-        run: gradle :app:assembleDebug --stacktrace
+        run: >
+          gradle :app:assembleDebug
+          --no-daemon
+          --no-configuration-cache
+          --max-workers=2
+          "-Dorg.gradle.jvmargs=-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+          --stacktrace
 
       - name: Prepare APK file
         run: |
