@@ -16,6 +16,7 @@ enum class TileType(
 }
 
 enum class StructureCategory(val titleBn: String) {
+    CIVIC("স্কুল, অফিস ও সেবা"),
     HOUSING("ঘরবাড়ি"),
     BUSINESS("দোকান ও ব্যবসা"),
     PARK("পার্ক ও গাছ"),
@@ -27,22 +28,170 @@ enum class StructureType(
     val buildCost: Int,
     val category: StructureCategory,
     val shortCode: String,
-    val housingCapacity: Int = 0
+    val housingCapacity: Int = 0,
+    val baseRadiusTiles: Float = 3.0f,
+    val cityBonusPercent: Int = 0
 ) {
-    SMALL_HOUSE("ছোট বসতবাড়ি", 3500, StructureCategory.HOUSING, "ছোট ঘর", housingCapacity = 2),
-    LARGE_HOUSE("বড় পাকা বাড়ি", 8500, StructureCategory.HOUSING, "বড় বাড়ি", housingCapacity = 4),
-    YASIN_CATTLE_SHED("গরুর গোয়াল", 5000, StructureCategory.BUSINESS, "গোয়াল"),
-    HAAT_STALL("হাটের দোকান", 4000, StructureCategory.BUSINESS, "দোকান"),
-    TEA_STALL("চায়ের টং", 3000, StructureCategory.BUSINESS, "চা"),
-    GROCERY_SHOP("মুদি দোকান", 4200, StructureCategory.BUSINESS, "মুদি"),
-    DAIRY_BOOTH("দুধ-মিষ্টি স্টল", 4500, StructureCategory.BUSINESS, "মিষ্টি"),
-    PHARMACY_SHOP("ফার্মেসি", 5500, StructureCategory.BUSINESS, "ফার্মেসি"),
-    AGRO_GODOWN("ধানের আড়ত", 6000, StructureCategory.BUSINESS, "আড়ত"),
-    PARK_FOUNTAIN("পার্ক ফোয়ারা", 2200, StructureCategory.PARK, "পার্ক"),
-    BANYAN_TREE("বটগাছ", 800, StructureCategory.PARK, "বটগাছ"),
-    BAMBOO_BENCH("বাঁশের বেঞ্চ", 500, StructureCategory.PARK, "বেঞ্চ"),
-    RICKSHAW_STAND("রিকশা স্ট্যান্ড", 1500, StructureCategory.INFRA, "স্ট্যান্ড"),
-    LAMP_POST("সড়ক বাতি", 700, StructureCategory.INFRA, "বাতি")
+    // Civic & Public Services
+    SCHOOL(
+        titleBn = "স্কুল ও বিদ্যাপীঠ",
+        buildCost = 9500,
+        category = StructureCategory.CIVIC,
+        shortCode = "স্কুল",
+        baseRadiusTiles = 4.5f,
+        cityBonusPercent = 8
+    ),
+    OFFICE(
+        titleBn = "শহর ও ব্যবসা অফিস",
+        buildCost = 11000,
+        category = StructureCategory.CIVIC,
+        shortCode = "অফিস",
+        baseRadiusTiles = 4.2f,
+        cityBonusPercent = 10
+    ),
+    COURT(
+        titleBn = "আদালত ভবন",
+        buildCost = 14000,
+        category = StructureCategory.CIVIC,
+        shortCode = "আদালত",
+        baseRadiusTiles = 5.0f,
+        cityBonusPercent = 9
+    ),
+    POLICE_STATION(
+        titleBn = "পুলিশ স্টেশন (থানা)",
+        buildCost = 10500,
+        category = StructureCategory.CIVIC,
+        shortCode = "থানা",
+        baseRadiusTiles = 5.2f,
+        cityBonusPercent = 7
+    ),
+    HOSPITAL(
+        titleBn = "স্বাস্থ্য ও ক্লিনিক",
+        buildCost = 12000,
+        category = StructureCategory.CIVIC,
+        shortCode = "ক্লিনিক",
+        baseRadiusTiles = 4.5f,
+        cityBonusPercent = 6
+    ),
+
+    // Housing
+    SMALL_HOUSE(
+        titleBn = "ছোট বসতবাড়ি",
+        buildCost = 3500,
+        category = StructureCategory.HOUSING,
+        shortCode = "ছোট ঘর",
+        housingCapacity = 2,
+        baseRadiusTiles = 2.5f
+    ),
+    LARGE_HOUSE(
+        titleBn = "বড় পাকা বাড়ি",
+        buildCost = 8500,
+        category = StructureCategory.HOUSING,
+        shortCode = "বড় বাড়ি",
+        housingCapacity = 4,
+        baseRadiusTiles = 3.0f
+    ),
+
+    // Businesses & Shops
+    YASIN_CATTLE_SHED(
+        titleBn = "গরুর গোয়াল",
+        buildCost = 5000,
+        category = StructureCategory.BUSINESS,
+        shortCode = "গোয়াল",
+        baseRadiusTiles = 4.0f,
+        cityBonusPercent = 5
+    ),
+    TEA_STALL(
+        titleBn = "চায়ের দোকান",
+        buildCost = 3000,
+        category = StructureCategory.BUSINESS,
+        shortCode = "চায়ের দোকান",
+        baseRadiusTiles = 3.5f,
+        cityBonusPercent = 4
+    ),
+    HAAT_STALL(
+        titleBn = "হাটের দোকান",
+        buildCost = 4000,
+        category = StructureCategory.BUSINESS,
+        shortCode = "দোকান",
+        baseRadiusTiles = 3.5f,
+        cityBonusPercent = 3
+    ),
+    GROCERY_SHOP(
+        titleBn = "মুদি দোকান",
+        buildCost = 4200,
+        category = StructureCategory.BUSINESS,
+        shortCode = "মুদি",
+        baseRadiusTiles = 3.5f,
+        cityBonusPercent = 3
+    ),
+    DAIRY_BOOTH(
+        titleBn = "দুধ-মিষ্টি স্টল",
+        buildCost = 4500,
+        category = StructureCategory.BUSINESS,
+        shortCode = "মিষ্টি",
+        baseRadiusTiles = 3.8f,
+        cityBonusPercent = 4
+    ),
+    PHARMACY_SHOP(
+        titleBn = "ফার্মেসি",
+        buildCost = 5500,
+        category = StructureCategory.BUSINESS,
+        shortCode = "ফার্মেসি",
+        baseRadiusTiles = 3.6f,
+        cityBonusPercent = 3
+    ),
+    AGRO_GODOWN(
+        titleBn = "ধানের আড়ত",
+        buildCost = 6000,
+        category = StructureCategory.BUSINESS,
+        shortCode = "আড়ত",
+        baseRadiusTiles = 4.2f,
+        cityBonusPercent = 5
+    ),
+
+    // Parks & Nature
+    PARK_FOUNTAIN(
+        titleBn = "পার্ক ফোয়ারা",
+        buildCost = 2200,
+        category = StructureCategory.PARK,
+        shortCode = "পার্ক",
+        baseRadiusTiles = 4.0f,
+        cityBonusPercent = 2
+    ),
+    BANYAN_TREE(
+        titleBn = "বটগাছ",
+        buildCost = 800,
+        category = StructureCategory.PARK,
+        shortCode = "বটগাছ",
+        baseRadiusTiles = 2.5f
+    ),
+    BAMBOO_BENCH(
+        titleBn = "বাঁশের বেঞ্চ",
+        buildCost = 500,
+        category = StructureCategory.PARK,
+        shortCode = "বেঞ্চ",
+        baseRadiusTiles = 2.0f
+    ),
+
+    // Infrastructure
+    RICKSHAW_STAND(
+        titleBn = "রিকশা স্ট্যান্ড",
+        buildCost = 1500,
+        category = StructureCategory.INFRA,
+        shortCode = "স্ট্যান্ড",
+        baseRadiusTiles = 4.0f,
+        cityBonusPercent = 3
+    ),
+    LAMP_POST(
+        titleBn = "সড়ক বাতি",
+        buildCost = 700,
+        category = StructureCategory.INFRA,
+        shortCode = "বাতি",
+        baseRadiusTiles = 3.2f
+    );
+
+    fun effectiveRadius(level: Int): Float = baseRadiusTiles + (level - 1) * 0.5f
 }
 
 data class MapStructure(
@@ -51,7 +200,9 @@ data class MapStructure(
     val gridX: Int,
     val gridY: Int,
     val level: Int = 1
-)
+) {
+    fun radiusTiles(): Float = type.effectiveRadius(level)
+}
 
 enum class MapEditTool(val titleBn: String) {
     NONE("খেলা"),
@@ -82,4 +233,7 @@ data class WorldMapState(
 
     fun totalHousingCapacity(): Int =
         structures.sumOf { it.type.housingCapacity }.coerceAtLeast(4)
+
+    fun civicBusinessBonusPercent(): Int =
+        structures.sumOf { it.type.cityBonusPercent * it.level }.coerceAtMost(120)
 }

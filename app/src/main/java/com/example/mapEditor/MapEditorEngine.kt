@@ -27,16 +27,16 @@ object MapEditorEngine {
         for (y in 0 until rows) {
             tiles[y * cols + 7] = TileType.PAVED_ROAD
         }
-        // Dirt path in cattle & residential neighborhood
+        // Secondary civic & residential paths
         for (x in 1..6) {
             tiles[2 * cols + x] = TileType.DIRT_PATH
         }
         tiles[3 * cols + 3] = TileType.DIRT_PATH
         tiles[4 * cols + 3] = TileType.DIRT_PATH
 
-        // Market plaza (x=9..14, y=1..4)
+        // Market & Civic Plaza (x=8..14, y=1..4)
         for (y in 1..4) {
-            for (x in 9..14) {
+            for (x in 8..14) {
                 tiles[y * cols + x] = TileType.MARKET_PLAZA
             }
         }
@@ -63,21 +63,36 @@ object MapEditorEngine {
         }
 
         val initialStructures = listOf(
+            // Northwest: Cattle farm, School & Homes
             MapStructure("str_shed_1", StructureType.YASIN_CATTLE_SHED, 2, 1, level = 1),
             MapStructure("str_house_1", StructureType.SMALL_HOUSE, 4, 1),
-            MapStructure("str_house_2", StructureType.LARGE_HOUSE, 10, 8),
-            MapStructure("str_house_3", StructureType.SMALL_HOUSE, 12, 8),
+            MapStructure("str_tree_1", StructureType.BANYAN_TREE, 6, 1),
+            MapStructure("str_school_1", StructureType.SCHOOL, 1, 3),
+            MapStructure("str_house_4", StructureType.SMALL_HOUSE, 5, 3),
+            MapStructure("str_lamp_1", StructureType.LAMP_POST, 6, 4),
+
+            // Northeast: Office, Court, Police Station, Clinic & Market Shops
+            MapStructure("str_office_1", StructureType.OFFICE, 9, 1),
+            MapStructure("str_court_1", StructureType.COURT, 11, 1),
+            MapStructure("str_police_1", StructureType.POLICE_STATION, 13, 1),
+            MapStructure("str_tea_1", StructureType.TEA_STALL, 9, 4),
+            MapStructure("str_haat_1", StructureType.HAAT_STALL, 11, 3),
+            MapStructure("str_haat_2", StructureType.GROCERY_SHOP, 13, 3),
+            MapStructure("str_hospital_1", StructureType.HOSPITAL, 14, 4),
+            MapStructure("str_lamp_2", StructureType.LAMP_POST, 8, 4),
+
+            // Southwest: Pond, Park & Lakeside Home
+            MapStructure("str_house_5", StructureType.LARGE_HOUSE, 2, 7),
             MapStructure("str_park_1", StructureType.PARK_FOUNTAIN, 5, 8),
             MapStructure("str_bench_1", StructureType.BAMBOO_BENCH, 5, 9),
-            MapStructure("str_tree_1", StructureType.BANYAN_TREE, 6, 1),
             MapStructure("str_tree_2", StructureType.BANYAN_TREE, 4, 9),
-            MapStructure("str_haat_1", StructureType.HAAT_STALL, 10, 1),
-            MapStructure("str_haat_2", StructureType.GROCERY_SHOP, 12, 1),
-            MapStructure("str_tea_1", StructureType.TEA_STALL, 9, 4),
+            MapStructure("str_lamp_3", StructureType.LAMP_POST, 6, 6),
+
+            // Southeast: Homes & Rickshaw Stand (leaving (9,7) and (11,7) open)
             MapStructure("str_stand_1", StructureType.RICKSHAW_STAND, 8, 6),
-            MapStructure("str_lamp_1", StructureType.LAMP_POST, 6, 4),
-            MapStructure("str_lamp_2", StructureType.LAMP_POST, 8, 4),
-            MapStructure("str_lamp_3", StructureType.LAMP_POST, 6, 6)
+            MapStructure("str_house_2", StructureType.LARGE_HOUSE, 10, 8),
+            MapStructure("str_house_3", StructureType.LARGE_HOUSE, 12, 8),
+            MapStructure("str_house_6", StructureType.SMALL_HOUSE, 13, 10)
         )
 
         return WorldMapState(
@@ -86,6 +101,58 @@ object MapEditorEngine {
             tiles = tiles,
             structures = initialStructures
         )
+    }
+
+    /**
+     * Ensures older saved maps receive the essential civic buildings (School, Office, Court, Police Station).
+     */
+    fun migrateOldSaveIfMissingCivic(savedMap: WorldMapState): WorldMapState {
+        val needed = listOf(
+            StructureType.SCHOOL to Pair(1, 3),
+            StructureType.OFFICE to Pair(9, 1),
+            StructureType.COURT to Pair(11, 1),
+            StructureType.POLICE_STATION to Pair(13, 1)
+        )
+        var current = savedMap
+        for ((type, preferred) in needed) {
+            if (current.structures.none { it.type == type }) {
+                val spot = findCleanSpot(current, preferred.first, preferred.second)
+                if (spot != null) {
+                    val tileIdx = spot.second * current.cols + spot.first
+                    val updatedTiles = current.tiles.toMutableList()
+                    if (!updatedTiles[tileIdx].buildable) {
+                        updatedTiles[tileIdx] = TileType.MARKET_PLAZA
+                    }
+                    current = current.copy(
+                        tiles = updatedTiles,
+                        structures = current.structures + MapStructure(
+                            id = "str_civic_${type.name.lowercase()}",
+                            type = type,
+                            gridX = spot.first,
+                            gridY = spot.second
+                        )
+                    )
+                }
+            }
+        }
+        return current
+    }
+
+    private fun findCleanSpot(mapState: WorldMapState, prefX: Int, prefY: Int): Pair<Int, Int>? {
+        val px = prefX.coerceIn(0, mapState.cols - 1)
+        val py = prefY.coerceIn(0, mapState.rows - 1)
+        if (mapState.tileAt(px, py)?.buildable == true && mapState.structureAt(px, py) == null) {
+            return px to py
+        }
+        for (y in 0 until mapState.rows) {
+            for (x in 0 until mapState.cols) {
+                val t = mapState.tileAt(x, y)
+                if (t != null && t.buildable && mapState.structureAt(x, y) == null) {
+                    return x to y
+                }
+            }
+        }
+        return null
     }
 
     fun expandMap(
@@ -109,7 +176,6 @@ object MapEditorEngine {
                 newTiles[y * nextCols + x] = mapState.tiles[y * mapState.cols + x]
             }
         }
-        // Extend main East-West road (y = 5) and North-South road (x = 7) into new border
         for (x in mapState.cols until nextCols) {
             newTiles[5 * nextCols + x] = TileType.PAVED_ROAD
         }
@@ -180,6 +246,30 @@ object MapEditorEngine {
             mapState = mapState.copy(structures = mapState.structures + newStructure),
             cashDelta = -type.buildCost,
             messageBn = "${type.titleBn} বসানো হয়েছে! (${BanglaStrings.formatTaka(type.buildCost)})"
+        )
+    }
+
+    fun upgradeStructure(
+        mapState: WorldMapState,
+        structureId: String,
+        playerCash: Int
+    ): MapEditResult {
+        val existing = mapState.structures.find { it.id == structureId }
+            ?: return MapEditResult.Failure("ভবনটি খুঁজে পাওয়া যায়নি।")
+        if (existing.level >= 3) {
+            return MapEditResult.Failure("${existing.type.titleBn} সর্বোচ্চ ধাপ (৩) এ রয়েছে!")
+        }
+        val cost = (existing.type.buildCost * 0.7f * existing.level).toInt().coerceAtLeast(1000)
+        if (playerCash < cost) {
+            return MapEditResult.Failure("আপগ্রেডের জন্য ${BanglaStrings.formatTaka(cost)} প্রয়োজন!")
+        }
+        val updated = mapState.structures.map {
+            if (it.id == structureId) it.copy(level = it.level + 1) else it
+        }
+        return MapEditResult.Success(
+            mapState = mapState.copy(structures = updated),
+            cashDelta = -cost,
+            messageBn = "${existing.type.titleBn} ধাপ ${BanglaStrings.toBanglaDigits(existing.level + 1)}-এ উন্নীত!"
         )
     }
 

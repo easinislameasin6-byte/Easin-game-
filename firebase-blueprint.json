@@ -1,0 +1,55 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile synced via Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Player display name" },
+        "email": { "type": "string", "description": "Google account email" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "TownSave": {
+      "title": "TownSave",
+      "description": "Cloud-saved town map, businesses, livestock, and Yasin progress for a player.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "payloadJson": { "type": "string", "description": "Serialized GameSnapshot JSON" },
+        "cash": { "type": "integer", "description": "Player cash in Taka" },
+        "day": { "type": "integer", "description": "Current simulation day" },
+        "population": { "type": "integer", "description": "Current citizen count" },
+        "structuresCount": { "type": "integer", "description": "Placed structures count" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "payloadJson",
+        "cash",
+        "day",
+        "population",
+        "structuresCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": ["google.com"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Player Google account profile document"
+    },
+    "/users/{userId}/town_saves/{saveId}": {
+      "schema": "TownSave",
+      "description": "Cloud-synced town save slots owned by the signed-in user"
+    }
+  }
+}

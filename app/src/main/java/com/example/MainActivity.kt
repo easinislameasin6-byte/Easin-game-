@@ -1,5 +1,6 @@
 package com.example
 
+import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -27,12 +28,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -40,18 +45,29 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -59,9 +75,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.banglaLocalization.BanglaStrings
+import com.example.cloud.AuthViewModel
+import com.example.ui.AuthScreen
+import com.example.ui.BuildingInspectorSheet
 import com.example.ui.BusinessModalSheet
 import com.example.ui.MapEditToolbar
-import com.example.ui.NpcChatSheet
 import com.example.ui.TownMapCanvas
 import com.example.ui.theme.YasinsHaatTheme
 
@@ -71,13 +89,43 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             YasinsHaatTheme {
-                val viewModel: GameViewModel = viewModel()
-                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                YasinsHaatScreen(
-                    uiState = uiState,
-                    isCloudAiEnabled = viewModel.isCloudAiEnabled,
-                    viewModel = viewModel
-                )
+                val authViewModel: AuthViewModel = viewModel()
+                val authState by authViewModel.uiState.collectAsStateWithLifecycle()
+                val activity = LocalContext.current as? Activity
+
+                LaunchedEffect(activity) {
+                    if (activity != null) {
+                        authViewModel.tryAutoSignIn(activity)
+                    }
+                }
+
+                val currentUser = authState.user
+                if (currentUser == null) {
+                    AuthScreen(
+                        isLoading = authState.isLoading,
+                        errorMessageBn = authState.errorMessageBn,
+                        onGoogleSignInClick = {
+                            if (activity != null) {
+                                authViewModel.signInWithGoogle(activity)
+                            }
+                        }
+                    )
+                } else {
+                    key(currentUser.uid) {
+                        val gameViewModel: GameViewModel = viewModel(
+                            key = currentUser.uid,
+                            factory = GameViewModel.factory(application, currentUser.uid)
+                        )
+                        val uiState by gameViewModel.uiState.collectAsStateWithLifecycle()
+                        YasinsHaatScreen(
+                            uiState = uiState,
+                            userDisplayName = currentUser.displayName ?: currentUser.email ?: "গুগল অ্যাকাউন্ট",
+                            userEmail = currentUser.email ?: "",
+                            onSignOut = { authViewModel.signOut() },
+                            viewModel = gameViewModel
+                        )
+                    }
+                }
             }
         }
     }
@@ -86,15 +134,20 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun YasinsHaatScreen(
     uiState: GameUiState,
-    isCloudAiEnabled: Boolean,
+    userDisplayName: String,
+    userEmail: String,
+    onSignOut: () -> Unit,
     viewModel: GameViewModel
 ) {
+    var showAccountDialog by remember { mutableStateOf(false) }
+    val inspectedStructure = uiState.selectedStructure()
+
     if (uiState.isEditMode) {
         BackHandler { viewModel.toggleEditMode(false) }
     } else if (uiState.showBusinessSheet) {
         BackHandler { viewModel.setBusinessSheetVisible(false) }
-    } else if (uiState.selectedNpc != null) {
-        BackHandler { viewModel.closeNpcChat() }
+    } else if (inspectedStructure != null) {
+        BackHandler { viewModel.dismissBuildingInspector() }
     }
 
     Scaffold(
@@ -106,7 +159,7 @@ fun YasinsHaatScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator()
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text("ইয়াসিনের ৩ডি গ্রাম-হাট প্রস্তুত হচ্ছে...", style = MaterialTheme.typography.titleMedium)
+                    Text("ইয়াসিনের এইচডি থ্রিডি শহর প্রস্তুত হচ্ছে...", style = MaterialTheme.typography.titleMedium)
                 }
             }
             return@Scaffold
@@ -118,13 +171,26 @@ fun YasinsHaatScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            // Top Compact HUD with Yasin's Lifelike Portrait, Population, Time & Market
+            // Premium Top HUD Bar
             Surface(
                 color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 4.dp,
+                tonalElevation = 6.dp,
+                shadowElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Column(
+                    modifier = Modifier
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f),
+                                    MaterialTheme.colorScheme.surface,
+                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.22f)
+                                )
+                            )
+                        )
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -139,37 +205,70 @@ fun YasinsHaatScreen(
                                 contentDescription = BanglaStrings.YASIN_NAME,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(46.dp)
                                     .clip(CircleShape)
-                                    .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                                    .border(2.2.dp, MaterialTheme.colorScheme.tertiary, CircleShape)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
                                     text = "${BanglaStrings.APP_TITLE} • ${uiState.portfolio.statusTitleBn()}",
                                     style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
                                     text = "${uiState.timePeriodBn()} ${BanglaStrings.toBanglaDigits(uiState.hourOfDay.toInt())}:০০ • ${uiState.portfolio.marketEvent.titleBn}",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.secondary
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
 
-                        IconButton(
-                            onClick = { viewModel.resetWorld() },
-                            modifier = Modifier.testTag("reset_world_button")
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = BanglaStrings.RESET_WORLD
-                            )
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                                shape = CircleShape
+                            ) {
+                                IconButton(
+                                    onClick = { showAccountDialog = true },
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .testTag("account_menu_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AccountCircle,
+                                        contentDescription = "গুগল অ্যাকাউন্ট",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
+                                shape = CircleShape
+                            ) {
+                                IconButton(
+                                    onClick = { viewModel.resetWorld() },
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .testTag("reset_world_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Refresh,
+                                        contentDescription = BanglaStrings.RESET_WORLD,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     Row(
                         modifier = Modifier
@@ -178,33 +277,47 @@ fun YasinsHaatScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        HudStatPill(
+                        PremiumStatBadge(
                             label = BanglaStrings.CAPITAL_LABEL,
                             value = BanglaStrings.formatTaka(uiState.portfolio.cash),
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                         )
-                        HudStatPill(
+                        PremiumStatBadge(
                             label = BanglaStrings.POPULATION_LABEL,
                             value = "${BanglaStrings.toBanglaDigits(uiState.npcs.size)}/${BanglaStrings.toBanglaDigits(uiState.mapState.totalHousingCapacity())}",
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                         )
-                        HudStatPill(
+                        PremiumStatBadge(
+                            label = "ব্যবসা বোনাস",
+                            value = "+${BanglaStrings.toBanglaDigits(uiState.totalBusinessBonusPercent())}%",
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                        PremiumStatBadge(
                             label = BanglaStrings.DAY_LABEL,
                             value = BanglaStrings.toBanglaDigits(uiState.portfolio.day),
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        HudStatPill(
+                        PremiumStatBadge(
                             label = "গরু-ছাগল",
                             value = BanglaStrings.toBanglaDigits(uiState.portfolio.livestock.size),
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         FilterChip(
                             selected = uiState.autoVillageGrowth,
                             onClick = { viewModel.toggleAutoVillageGrowth() },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                            ),
                             label = {
                                 Text(
-                                    if (uiState.autoVillageGrowth) BanglaStrings.AUTO_LIFE_ON else BanglaStrings.AUTO_LIFE_OFF,
-                                    style = MaterialTheme.typography.labelMedium
+                                    if (uiState.autoVillageGrowth) "স্বয়ংক্রিয় শহর: চালু" else "স্বয়ংক্রিয় শহর: বন্ধ",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             },
                             leadingIcon = {
@@ -216,7 +329,7 @@ fun YasinsHaatScreen(
                 }
             }
 
-            // Main Interactive 3D Town Canvas
+            // Main Interactive HD 3D Town Canvas
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -236,59 +349,61 @@ fun YasinsHaatScreen(
                     visible = uiState.statusBannerBn != null,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 8.dp, start = 12.dp, end = 96.dp)
+                        .padding(top = 10.dp, start = 12.dp, end = 100.dp)
                 ) {
                     Card(
                         onClick = { viewModel.dismissBanner() },
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
                         ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                        modifier = Modifier.border(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                            RoundedCornerShape(16.dp)
+                        )
                     ) {
                         Text(
                             text = uiState.statusBannerBn.orEmpty(),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
                         )
                     }
                 }
 
-                // Quick NPC Portrait Chips
-                if (!uiState.isEditMode) {
-                    Row(
+                // Subtle clean hint pill at bottom-left (no cluttered NPC chat strip!)
+                if (!uiState.isEditMode && inspectedStructure == null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                        shape = RoundedCornerShape(20.dp),
+                        tonalElevation = 4.dp,
+                        shadowElevation = 4.dp,
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(start = 12.dp, bottom = 10.dp)
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.30f),
+                                RoundedCornerShape(20.dp)
+                            )
                     ) {
-                        uiState.npcs.forEach { npc ->
-                            AssistChip(
-                                onClick = { viewModel.openNpcChat(npc) },
-                                label = {
-                                    Text(
-                                        text = "${npc.nameBn} • ${npc.activity.statusBn}",
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                },
-                                leadingIcon = {
-                                    Image(
-                                        painter = painterResource(id = npc.portraitRes),
-                                        contentDescription = npc.nameBn,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(26.dp)
-                                            .clip(CircleShape)
-                                    )
-                                },
-                                modifier = Modifier
-                                    .background(
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
-                                    .testTag("npc_chip_${npc.id}")
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = BanglaStrings.TAP_BUILDING_HINT,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -310,44 +425,56 @@ fun YasinsHaatScreen(
                     modifier = Modifier.padding(8.dp)
                 )
             } else {
+                // Premium Floating Bottom Action Bar
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 6.dp,
-                    modifier = Modifier.fillMaxWidth()
+                    tonalElevation = 8.dp,
+                    shadowElevation = 10.dp,
+                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+                        )
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Button(
                             onClick = { viewModel.setBusinessSheetVisible(true) },
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
                                 .testTag("open_business_button")
                         ) {
-                            Icon(Icons.Default.Storefront, contentDescription = null)
+                            Icon(Icons.Default.Storefront, contentDescription = null, modifier = Modifier.size(19.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(BanglaStrings.BUSINESS_BTN)
+                            Text(BanglaStrings.BUSINESS_BTN, fontWeight = FontWeight.Bold)
                         }
 
                         FilledTonalButton(
                             onClick = { viewModel.toggleEditMode(true) },
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
                                 .testTag("open_map_edit_button")
                         ) {
-                            Icon(Icons.Default.Build, contentDescription = null)
+                            Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(19.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(BanglaStrings.MAP_EDIT_BTN)
+                            Text(BanglaStrings.MAP_EDIT_BTN, fontWeight = FontWeight.Bold)
                         }
 
                         Button(
                             onClick = { viewModel.advanceDay() },
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.secondary
                             ),
@@ -356,9 +483,9 @@ fun YasinsHaatScreen(
                                 .height(48.dp)
                                 .testTag("next_day_button")
                         ) {
-                            Icon(Icons.Default.WbSunny, contentDescription = null)
+                            Icon(Icons.Default.WbSunny, contentDescription = null, modifier = Modifier.size(19.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(BanglaStrings.NEXT_DAY_BTN)
+                            Text(BanglaStrings.NEXT_DAY_BTN, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -378,42 +505,116 @@ fun YasinsHaatScreen(
             )
         }
 
-        val selectedNpc = uiState.selectedNpc
-        if (selectedNpc != null) {
-            NpcChatSheet(
-                npc = selectedNpc,
-                messages = uiState.npcChatMessages,
-                isCloudAiEnabled = isCloudAiEnabled,
-                isAiReplying = uiState.isAiReplying,
-                onSendMessage = { viewModel.sendNpcMessage(it) },
-                onDismiss = { viewModel.closeNpcChat() }
+        if (inspectedStructure != null) {
+            BuildingInspectorSheet(
+                structure = inspectedStructure,
+                mapState = uiState.mapState,
+                npcs = uiState.npcs,
+                portfolio = uiState.portfolio,
+                dailyStats = uiState.buildingStats[inspectedStructure.id] ?: BuildingDailyStats(),
+                totalBusinessBonusPercent = uiState.totalBusinessBonusPercent(),
+                onUpgradeStructure = { viewModel.upgradeStructure(it) },
+                onOpenBusiness = { viewModel.openBusinessFromInspector() },
+                onDismiss = { viewModel.dismissBuildingInspector() }
+            )
+        }
+
+        if (showAccountDialog) {
+            AlertDialog(
+                onDismissRequest = { showAccountDialog = false },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.CloudDone,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                },
+                title = {
+                    Text(
+                        text = "লগইন অ্যাকাউন্ট",
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = userDisplayName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (userEmail.isNotBlank()) {
+                            Text(
+                                text = userEmail,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = uiState.cloudSyncErrorBn ?: "আপনার শহর ও ব্যবসার ডেটা এই গুগল অ্যাকাউন্টে নিরাপদে সংরক্ষিত আছে।",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                confirmButton = {
+                    OutlinedButton(
+                        onClick = {
+                            showAccountDialog = false
+                            onSignOut()
+                        },
+                        modifier = Modifier.testTag("sign_out_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Logout,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("অ্যাকাউন্ট পরিবর্তন / লগআউট")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showAccountDialog = false }) {
+                        Text("বন্ধ করুন")
+                    }
+                }
             )
         }
     }
 }
 
 @Composable
-private fun HudStatPill(
+private fun PremiumStatBadge(
     label: String,
     value: String,
-    containerColor: androidx.compose.ui.graphics.Color
+    containerColor: Color,
+    contentColor: Color
 ) {
     Surface(
         color = containerColor,
-        shape = RoundedCornerShape(12.dp)
+        shape = RoundedCornerShape(14.dp),
+        tonalElevation = 2.dp,
+        modifier = Modifier.border(
+            width = 1.dp,
+            color = contentColor.copy(alpha = 0.14f),
+            shape = RoundedCornerShape(14.dp)
+        )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = "$label: ",
-                style = MaterialTheme.typography.labelMedium
+                style = MaterialTheme.typography.labelMedium,
+                color = contentColor.copy(alpha = 0.85f)
             )
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = contentColor
             )
         }
     }

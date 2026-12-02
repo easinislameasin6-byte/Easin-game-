@@ -7,12 +7,6 @@ import kotlin.math.abs
 import kotlin.random.Random
 
 object VehicleSimulation {
-    private val callouts = mapOf(
-        VehicleType.RICKSHAW to listOf("টুং টুং!", "সাইড দেন ভাই!", "মামা যাবেন নাকি?"),
-        VehicleType.VAN to listOf("গরুর ঘাস-খৈল নিবেন?", "তাজা সবজি আছে!"),
-        VehicleType.CNG to listOf("ভোঁ ভোঁ!", "হাটের মোড়ে নামবেন?"),
-        VehicleType.PICKUP_TRUCK to listOf("গরু পরিবহন চলছে", "নতুন রাস্তায় যাচ্ছি!")
-    )
 
     fun createInitialVehicles(): List<VehicleEntity> = listOf(
         VehicleEntity(
@@ -72,19 +66,19 @@ object VehicleSimulation {
                 VehicleDirection.NORTH -> ny -= delta
             }
 
-            // Check if vehicle crossed tile center or exited bounds -> pick next connected road!
             val gx = nx.toInt().coerceIn(0, mapState.cols - 1)
             val gy = ny.toInt().coerceIn(0, mapState.rows - 1)
             val centerX = gx + 0.5f
             val centerY = gy + 0.5f
 
+            val enteredWater = mapState.tileAt(gx, gy) == TileType.POND_WATER
             val outOfBounds = nx < 0.2f || nx > mapState.cols - 0.2f || ny < 0.2f || ny > mapState.rows - 0.2f
             val nearCenter = abs(nx - centerX) < delta * 1.15f && abs(ny - centerY) < delta * 1.15f
 
-            if (outOfBounds) {
+            if (outOfBounds || enteredWater) {
                 dir = opposite(dir)
-                nx = nx.coerceIn(0.5f, mapState.cols - 0.5f)
-                ny = ny.coerceIn(0.5f, mapState.rows - 0.5f)
+                nx = v.x.coerceIn(0.5f, mapState.cols - 0.5f)
+                ny = v.y.coerceIn(0.5f, mapState.rows - 0.5f)
             } else if (nearCenter) {
                 val nextDir = chooseRoadDirection(gx, gy, dir, mapState, random)
                 if (nextDir != dir) {
@@ -94,20 +88,7 @@ object VehicleSimulation {
                 }
             }
 
-            var nextCallout = v.calloutBn
-            var nextTimer = (v.calloutTimer - dtSec).coerceAtLeast(0f)
-            if (nextTimer <= 0f) {
-                nextCallout = null
-                if (random.nextFloat() < 0.007f) {
-                    val options = callouts[v.type].orEmpty()
-                    if (options.isNotEmpty()) {
-                        nextCallout = options[random.nextInt(options.size)]
-                        nextTimer = 2.6f
-                    }
-                }
-            }
-
-            v.copy(x = nx, y = ny, direction = dir, calloutBn = nextCallout, calloutTimer = nextTimer)
+            v.copy(x = nx, y = ny, direction = dir, calloutBn = null, calloutTimer = 0f)
         }
     }
 
@@ -133,7 +114,6 @@ object VehicleSimulation {
         val nonReverse = candidates.filter { it != opposite(current) }
         if (nonReverse.isEmpty()) return candidates.first()
 
-        // Prefer staying straight 70% of the time if straight is available, otherwise turn onto newly built roads!
         return if (current in nonReverse && (nonReverse.size == 1 || random.nextFloat() < 0.70f)) {
             current
         } else {

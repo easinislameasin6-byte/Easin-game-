@@ -1,22 +1,33 @@
 package com.example.npcAI
 
 import androidx.annotation.DrawableRes
-import com.example.R
 
-enum class NpcRole(val labelBn: String) {
-    CATTLE_BROKER("গরুর ব্যাপারী"),
-    VILLAGER_BUYER("ক্রেতা ও গ্রামবাসী"),
-    RICKSHAW_PULLER("রিকশাচালক"),
-    TOWN_RESIDENT("পাড়ার বাসিন্দা")
+enum class NpcRole(val labelBn: String, val designationBn: String) {
+    TEACHER("শিক্ষক", "স্কুল টিচার"),
+    STUDENT("শিক্ষার্থী", "স্কুল শিক্ষার্থী"),
+    OFFICE_WORKER("অফিস কর্মী", "প্রশাসনিক কর্মকর্তা"),
+    COURT_OFFICER("আদালত কর্মকর্তা", "বিচারক ও আইনজীবী"),
+    POLICE_OFFICER("পুলিশ অফিসার", "আইন-শৃঙ্খলা বাহিনী"),
+    CATTLE_WORKER("খামার কর্মী", "গোয়াল ও পশু পরিচর্যাকারী"),
+    TEA_SELLER("চা বিক্রেতা", "চায়ের দোকানদার"),
+    SHOPKEEPER("ব্যবসায়ী ও দোকানি", "হাট-বাজার বিক্রেতা"),
+    TOWN_RESIDENT("শহরবাসী", "স্থানীয় নাগরিক")
 }
 
 enum class NpcActivityState(val statusBn: String) {
-    WANDERING("রাস্তায় হাঁটছে"),
-    BROWSING_HAAT("দোকান ও হাটে ঘুরছে"),
-    INSPECTING_CATTLE("গরু দেখছে"),
-    TEA_BREAK("চায়ের দোকানে আড্ডা দিচ্ছে"),
+    TEACHING_AT_SCHOOL("স্কুলে ক্লাস নিচ্ছেন"),
+    STUDYING_AT_SCHOOL("স্কুলে পড়াশোনা করছে"),
+    WORKING_AT_OFFICE("অফিসে কাজ করছেন"),
+    WORKING_AT_COURT("আদালতে বিচার ও আইনি কাজে"),
+    PATROLLING_POLICE("থানা ও রাস্তায় নিরাপত্তা টহলে"),
+    WORKING_AT_CATTLE_SHED("গোয়ালঘরে গরু পরিচর্যা করছে"),
+    WORKING_AT_TEA_STALL("চায়ের দোকানে চা তৈরি ও বিক্রি করছে"),
+    WORKING_AT_SHOP("দোকানে বেচাকেনা করছে"),
+    DRINKING_TEA("চায়ের দোকানে চা খাচ্ছে"),
+    BROWSING_HAAT("দোকান ও হাটে কেনাকাটা করছে"),
     RELAXING_AT_PARK("পার্কে বিশ্রাম নিচ্ছে"),
-    SLEEPING_AT_HOME("ঘরে ঘুমাচ্ছে")
+    WANDERING("রাস্তায় হাঁটছে"),
+    SLEEPING_AT_HOME("বাড়িতে ঘুমাচ্ছে")
 }
 
 data class NpcCharacter(
@@ -30,6 +41,7 @@ data class NpcCharacter(
     val hasBeard: Boolean = false,
     val isYouth: Boolean = false,
     val homeStructureId: String? = null,
+    val assignedStructureId: String? = null,
     val x: Float,
     val y: Float,
     val targetX: Float,
@@ -37,7 +49,6 @@ data class NpcCharacter(
     val facingRad: Float = 0f,
     val isWalking: Boolean = false,
     val activity: NpcActivityState = NpcActivityState.WANDERING,
-    val speechBubbleBn: String? = null,
-    val bubbleTimerSec: Float = 0f,
-    val waitTimerSec: Float = 1.5f
+    val waitTimerSec: Float = 1.5f,
+    val pathWaypoints: List<Pair<Int, Int>> = emptyList()
 )

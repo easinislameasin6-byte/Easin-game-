@@ -104,6 +104,24 @@ class ExampleUnitTest {
         assertTrue(NpcAiEngine.isNightHour(22.0f))
         assertFalse(NpcAiEngine.isNightHour(10.0f))
 
+        // Verify civic buildings exist with positive radius
+        val school = map.structures.firstOrNull { it.type == StructureType.SCHOOL }
+        assertTrue(school != null)
+        assertTrue(school!!.radiusTiles() > 3.0f)
+        assertTrue(map.structures.any { it.type == StructureType.OFFICE })
+        assertTrue(map.structures.any { it.type == StructureType.COURT })
+        assertTrue(map.structures.any { it.type == StructureType.POLICE_STATION })
+
+        // Verify teachers & students are linked to school
+        val schoolFolks = NpcAiEngine.citizensForStructure(school, npcs)
+        assertTrue(schoolFolks.any { it.role == com.example.npcAI.NpcRole.TEACHER })
+        assertTrue(schoolFolks.any { it.role == com.example.npcAI.NpcRole.STUDENT })
+
+        // Verify population & civic bonus increase daily business income
+        val baseDay = BusinessEngine.advanceDay(BusinessPortfolio(cash = 50000), citizenCount = 5, civicBonusPercent = 0) as BusinessActionResult.Success
+        val boomDay = BusinessEngine.advanceDay(BusinessPortfolio(cash = 50000), citizenCount = 16, civicBonusPercent = 40) as BusinessActionResult.Success
+        assertTrue(boomDay.portfolio.cash > baseDay.portfolio.cash)
+
         val spawned = NpcAiEngine.trySpawnCitizen(npcs, map, { "new_npc_1" })
         assertTrue(spawned != null)
 
@@ -130,5 +148,25 @@ class ExampleUnitTest {
         assertTrue(picked != null)
         assertEquals(wx, picked!!.first, 0.02f)
         assertEquals(wy, picked.second, 0.02f)
+    }
+
+    @Test
+    fun npcAiEngine_roadPathfindingStrictlyAvoidsWaterAndSimulatesSafely() {
+        val map = MapEditorEngine.createDefaultWorldMap()
+        // Path from (0.5, 9.5) to (4.5, 9.5) across pond at x=1..3, y=8..10 must route around pond!
+        val path = NpcAiEngine.findWalkablePath(map, 0.5f, 9.5f, 4.5f, 9.5f)
+        assertTrue(path.isNotEmpty())
+        assertTrue(path.none { (gx, gy) -> map.tileAt(gx, gy) == TileType.POND_WATER })
+
+        var npcs = NpcAiEngine.createInitialNpcs()
+        var portfolio = BusinessPortfolio(cash = 50000)
+        repeat(60) {
+            val outcome = NpcAiEngine.stepWithVisits(npcs, map, portfolio, 10.5f, 0.1f)
+            npcs = outcome.npcs
+            for (npc in npcs) {
+                val tile = map.tileAt(npc.x.toInt(), npc.y.toInt())
+                assertTrue(tile != null && tile.walkable)
+            }
+        }
     }
 }

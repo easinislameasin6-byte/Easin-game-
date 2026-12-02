@@ -171,11 +171,12 @@ fun MapEditToolbar(
                     val items = StructureType.entries.filter { selectedCategory == null || it.category == selectedCategory }
                     items.forEach { item ->
                         val housingNote = if (item.housingCapacity > 0) " • +${BanglaStrings.toBanglaDigits(item.housingCapacity)} জন" else ""
+                        val bonusNote = if (item.cityBonusPercent > 0) " • +${BanglaStrings.toBanglaDigits(item.cityBonusPercent)}% আয়" else ""
                         FilterChip(
                             selected = selectedStructure == item,
                             onClick = { onSelectStructure(item) },
                             label = {
-                                Text("${item.titleBn} (${BanglaStrings.formatTaka(item.buildCost)}$housingNote)")
+                                Text("${item.titleBn} (${BanglaStrings.formatTaka(item.buildCost)}$housingNote$bonusNote)")
                             },
                             modifier = Modifier.testTag("build_${item.name.lowercase()}")
                         )

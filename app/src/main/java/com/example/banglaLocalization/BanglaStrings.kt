@@ -13,7 +13,7 @@ object BanglaStrings {
     const val BUSINESS_BTN = "ব্যবসা"
     const val MAP_EDIT_BTN = "ম্যাপ এডিট"
     const val MAP_EDIT_DONE = "সম্পন্ন"
-    const val NPC_CHAT_HINT = "কথা বলতে চরিত্রে ট্যাপ করুন"
+    const val TAP_BUILDING_HINT = "ভবনে ট্যাপ করে কর্মী, রেডিয়াস ও আয় দেখুন"
     const val RESET_WORLD = "রিসেট"
 
     // Map Edit Tools

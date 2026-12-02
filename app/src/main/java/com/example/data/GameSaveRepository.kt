@@ -27,7 +27,8 @@ class GameSaveRepository(private val dao: GameSaveDao) {
 
     suspend fun loadSnapshot(): GameSnapshot {
         val entity = dao.getSave() ?: return GameSnapshot()
-        return runCatching { adapter.fromJson(entity.payloadJson) }.getOrNull() ?: GameSnapshot()
+        val loaded = runCatching { adapter.fromJson(entity.payloadJson) }.getOrNull() ?: return GameSnapshot()
+        return loaded.copy(mapState = MapEditorEngine.migrateOldSaveIfMissingCivic(loaded.mapState))
     }
 
     suspend fun saveSnapshot(snapshot: GameSnapshot) {

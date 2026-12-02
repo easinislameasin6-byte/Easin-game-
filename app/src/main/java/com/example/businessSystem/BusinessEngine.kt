@@ -179,14 +179,25 @@ object BusinessEngine {
         )
     }
 
-    fun advanceDay(portfolio: BusinessPortfolio, random: Random = Random.Default): BusinessActionResult {
+    fun populationGrowthBonusPercent(citizenCount: Int): Int =
+        ((citizenCount - 4).coerceAtLeast(0) * 6).coerceAtMost(180)
+
+    fun advanceDay(
+        portfolio: BusinessPortfolio,
+        citizenCount: Int = 7,
+        civicBonusPercent: Int = 0,
+        random: Random = Random.Default
+    ): BusinessActionResult {
         val nextDay = portfolio.day + 1
         var totalIncome = 0
         var totalUpkeep = 0
 
+        val popBonus = populationGrowthBonusPercent(citizenCount)
+        val totalMultiplier = 1f + (popBonus + civicBonusPercent) / 100f
+
         val updatedBusinesses = portfolio.businesses.map { b ->
             if (b.unlocked) {
-                val inc = b.dailyIncome(portfolio.marketEvent)
+                val inc = (b.dailyIncome(portfolio.marketEvent) * totalMultiplier).toInt()
                 val upk = b.dailyUpkeep()
                 totalIncome += inc
                 totalUpkeep += upk
@@ -219,7 +230,7 @@ object BusinessEngine {
 
         val log = LedgerEntry(
             day = nextDay,
-            messageBn = "দিন ${BanglaStrings.toBanglaDigits(nextDay)} হিসাব: আয় ${BanglaStrings.formatTaka(totalIncome)}, খরচ ${BanglaStrings.formatTaka(totalUpkeep)}",
+            messageBn = "দিন ${BanglaStrings.toBanglaDigits(nextDay)} (শহর বোনাস +${BanglaStrings.toBanglaDigits(popBonus + civicBonusPercent)}%): আয় ${BanglaStrings.formatTaka(totalIncome)}, খরচ ${BanglaStrings.formatTaka(totalUpkeep)}",
             deltaCash = net
         )
 
@@ -233,7 +244,7 @@ object BusinessEngine {
                 livestock = updatedLivestock,
                 recentLogs = (listOf(log) + portfolio.recentLogs).take(12)
             ),
-            feedbackBn = "নতুন দিন শুরু! নিট আয় ${BanglaStrings.formatTaka(net)} — ${nextEvent.titleBn}"
+            feedbackBn = "নতুন দিন! নিট আয় ${BanglaStrings.formatTaka(net)} (জনসংখ্যা ও শহর বোনাস +${BanglaStrings.toBanglaDigits(popBonus + civicBonusPercent)}%)"
         )
     }
 }
