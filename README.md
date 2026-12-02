@@ -1,11 +1,29 @@
-<div align="center">
+# ইয়াসিনের হাট (YasinsHaat) — ডাউনলোড ও ইন্সটল গাইড
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+বাংলাদেশের গ্রামীণ বাজার, ব্যবসার অগ্রগতি, থ্রিডি পরিবেশ এবং বাংলায় কথা বলা চরিত্র নিয়ে তৈরি একটি অ্যান্ড্রয়েড সিমুলেশন গেম।
 
-  <h1>Built with AI Studio</h2>
+---
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## ১. সরাসরি APK ফাইল ডাউনলোড করার সহজ উপায়
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+### পদ্ধতি ক: AI Studio থেকেই সরাসরি ডাউনলোড (সবচেয়ে সহজ)
+1. AI Studio-এর উপরের **Settings (সেটিংস)** মেনুতে ক্লিক করুন।
+2. সেখান থেকে **Generate APK** / **Download APK** অপশন বেছে নিয়ে সরাসরি আপনার ফোনে `.apk` ফাইলটি নামিয়ে ইন্সটল করুন।
+3. পুরো সোর্স কোড নামাতে চাইলে **Export as ZIP** অথবা **Push to GitHub** ব্যবহার করুন।
 
-</div>
+---
+
+### পদ্ধতি খ: GitHub থেকে অটোমেটিক তৈরি APK ডাউনলোড
+এই প্রজেক্টে **GitHub Actions (`.github/workflows/build-apk.yml`)** যুক্ত করা হয়েছে। আপনি কোডটি GitHub-এ পুশ করলেই স্বয়ংক্রিয়ভাবে `.apk` তৈরি হয়ে যাবে:
+
+1. আপনার GitHub রিপোজিটরিটি খুলুন।
+2. ডান পাশে **Releases** সেকশনে (অথবা উপরের **Actions** ট্যাবে → সর্বশেষ সফল রান → **Artifacts** এর নিচে `YasinsHaat-APK`) যান।
+3. **`YasinsHaat-v1.0.apk`** ফাইলে ক্লিক করে ডাউনলোড করুন এবং আপনার অ্যান্ড্রয়েড ফোনে ইন্সটল করুন।
+4. চাইলে **Actions → Build YasinsHaat Android APK → Run workflow** বাটনে ক্লিক করেও যেকোনো সময় নতুন APK তৈরি করতে পারবেন।
+
+---
+
+## ২. GitHub থেকে সোর্স কোড বা নির্দিষ্ট ফাইল ডাউনলোড করার উপায়
+
+- **পুরো কোড একসাথে ডাউনলোড:** GitHub রিপোজিটরির উপরে সবুজ **`<> Code`** বাটনে ক্লিক করে **`Download ZIP`** বেছে নিন।
+- **আলাদা নির্দিষ্ট ফাইল ডাউনলোড:** যে ফাইলটি নিতে চান (যেমন `app/src/main/java/com/example/...`) সেটিতে ক্লিক করে ওপেন করুন, তারপর ডান পাশে থাকা **Download raw file** (ডাউনলোড আইকন) বাটনে চাপ দিন।

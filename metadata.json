@@ -1,0 +1,6 @@
+{
+  "name": "ইয়াসিনের হাট",
+  "description": "বাংলাদেশি গ্রাম-বাজার ভিত্তিক ব্যবসা ও জীবন সিমুলেশন গেম: ইয়াসিনের গরুর ব্যবসা, যানবাহন, ম্যাপ এডিটিং এবং বাংলাভাষী এআই চরিত্র।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
